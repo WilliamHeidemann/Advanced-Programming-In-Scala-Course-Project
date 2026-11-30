@@ -2,12 +2,12 @@
 package adpro.lens
 
 // The running example (a nested value structure)
-object Example1: 
+object Example1:
 
   case class Company(customers: Customer*)
   case class Customer(persons: Contact*)
   case class Contact(name: String, tags: String*)
-  
+
   val c = Company(
       Customer(
         Contact("Andrzej", "boring",    "unpredictable"),
@@ -21,10 +21,10 @@ object Example1:
         Contact("Mads", "important")
       )
     )
-  
+
   // Let's get tags of Andrzej out of the 'c' object
   // and add a new tag
-  
+
   val tags = c                     // The company
     .customers                     // get the sequence of customers
     .flatMap { _.persons }         // get the sequence of all persons we know
@@ -32,31 +32,31 @@ object Example1:
     .map { _.tags }                // if such a person exists (Some) get tags
     .getOrElse(Nil)
     .toList
-  
+
   // Add this point we want to add a new tag, but we cannot.  The following
   // does not change 'c' at all!
-  
-  val _ = "annoying" :: tags 
+
+  val _ = "annoying" :: tags
   // val _ = is added because expressions are not allowed at top-level
   // In Java we could just do 'add', but immutable lists do not have 'add'
   // tags.add ("annoying")
-  
+
   // So we are left with something like the following
-   
+
   def revise(person: Contact): Contact = person.name match
     case "Andrzej" =>
       Contact (person.name, person.tags.prepended("annoying")*)
     case _ => person
-  
+
   val customers1 = c
     .customers
     .map[Customer] {
       case Customer(persons @ _*) =>
         Customer(persons.map(revise)*)
     }
-  
+
   val c1 = Company(customers1*)
-  
+
   // This is very complex, and the access pattern is completely hidden!
 
 
@@ -69,7 +69,7 @@ object Example2:
   //
   // Let's implement copy manually for our classes:
 
-  case class Company(customers: Customer*): 
+  case class Company(customers: Customer*):
     def copy(customers: Seq[Customer] = this.customers) =
       Company(customers*)
 
@@ -110,9 +110,9 @@ object Example2:
     .customers
     .map[Customer] {
       case Customer (persons @ _*) => Customer(persons.map(revise)*) }
- 
+
   val c1 = c.copy(customers = customers1)
- 
+
   // Here 'copy' arguably does not help much, but if Contact/Company had many
   // more fields, which do not change, we would like it!
   //
@@ -162,8 +162,8 @@ object Example3:
 
   // A lens that extracts tags from a contact and allows modifying them
   val _tags = Focus[Contact] { _.tags }
- 
- 
+
+
   // A lens that extracts a contact by name and allows modifying it
   // It is partial, because it may happen that the contact with the given name
   // does not exist
@@ -190,9 +190,8 @@ object Example3:
 
 
   val c1 = c
-    .focus().andThen(_customers)      // A weird problem with  Scala 3.1.3 and Monocle 3.1.0
-                                      // I think it caused by using variable argument list in the constructor
-    //.focus (_.customers)            // Access customers (this should work, and used to)
+    .focus().andThen(_customers)      // A weird problem with focus and varargs constructors
+    // .focus (_.customers)            // this would  if cusomters were not a vararg
     .andThen(eachCustomer)            // For each
     .andThen(_person("Andrzej"))      // Get the person with name "Andrzej"
     .andThen(_tags)                   // Extract his tags
@@ -205,7 +204,7 @@ object Example3:
   //       p.name == "Andrzej" }      // Get the person with name "Andrzej"
   //   .tags                          // Extract his tags
   //   .prepend("annoying")           // Prepend annoying to tags.
- 
+
   // - Note: this is essentially as concise as the imperative version, but it is
   //   referentially transparent.
   //
