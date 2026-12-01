@@ -163,16 +163,16 @@ object EvalSpec
   property(s"Ex07.03: evalMonad should raise a scala exception on division by 0") =
      throws(classOf[scala.Exception]) (StateEvaluator.evalMonad (error).step (0))
 
-  property(s"Ex08.01: evalMonad should count two divisions") =
+  property(s"Ex08.01: evalForYield should count two divisions") =
     forAll { (n: Int) =>
-      StateEvaluator.evalMonad (answer).step (n) == (42, n+2) }
+      StateEvaluator.evalForYield (answer).step (n) == (42, n+2) }
 
-  property(s"Ex08.02: evalMonad should count no divisions") =
+  property(s"Ex08.02: evalForYield should count no divisions") =
     forAll { (n: Int) =>
-      StateEvaluator.evalMonad (const).step (n) == (42,n) }
+      StateEvaluator.evalForYield (const).step (n) == (42,n) }
 
-  property(s"Ex08.03: evalMonad should raise a scala exception on division by 0") =
-     throws(classOf[scala.Exception]) (StateEvaluator.evalMonad (error).step (0))
+  property(s"Ex08.03: evalForYield should raise a scala exception on division by 0") =
+     throws(classOf[scala.Exception]) (StateEvaluator.evalForYield (error).step (0))
 
   val result = "eval(Cons(1972)) <= 1972\n" +
                "eval(Cons(2)) <= 2\n" +
