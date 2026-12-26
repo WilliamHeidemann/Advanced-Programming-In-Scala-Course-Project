@@ -53,6 +53,8 @@ import org.scalactic.TripleEquals.*
 import adpro.laziness.LazyList
 import adpro.state.*
 
+import probula.*
+
 object Streaming: 
 
   /* QUESTION 1 ######################################################
@@ -72,8 +74,8 @@ object Streaming:
     doRec (l,0)
 
 
-  def fViaFold (l: LazyList[Int]): Int = 
-    ???
+  def fViaFold (l: LazyList[Int]): Int =
+    l.foldLeft(0)((element, acc) => acc + (element % 2))
 
 end Streaming
 
@@ -116,7 +118,7 @@ object Parsing:
       .map { (h,t) => h::t }
 
   lazy val longestLine: Parser[Int] = 
-    ???
+    parser.map { outer => outer.maxBy(inner => inner.length).length }
 
 
   /* QUESTION 3 ######################################################
@@ -128,7 +130,7 @@ object Parsing:
    */
 
   val allLinesTheSame: Parser[Boolean] = 
-    ???
+    parser.map { outer => outer.map(_.size).toSet.size == 1 }
 
 end Parsing
 
@@ -180,11 +182,11 @@ object Game:
 
   type Strategy = Dist[Move]
 
-  lazy val Alice: Strategy =
-    ???
+  lazy val Alice: Strategy = ???
+//    Probula.uniform[Move](Move.Rock, Move.Paper, Move.Scissors)
 
-  lazy val Bob: Strategy =
-    ???
+  lazy val Bob: Strategy = ???
+//    Probula.bernoulli[Move]("Move")(0.5.pr, Move.Rock, Move.Paper)
 
 
 
@@ -251,6 +253,10 @@ object RL:
     val av    = q(state) + (action -> value)
     q + (state -> av)
 
+  // val prev = q[state][action]
+  // val value = prev + numbers
+  // q[state][action] = value
+
   type IntUpdate = 
     (Q[Int, Int], Int, Int) => (Double, Double) => Q[Int, Int]
 
@@ -302,7 +308,7 @@ object RL:
      */
 
     property("00 Null update on null table 2x3") = 
-      ???
+      qZero(2, 3) == update(qZero(2, 3), 0, 0)(0.0, 0.0)
 
 
 
@@ -320,8 +326,11 @@ object RL:
      * same as the input table.
      */
 
-    property("01 Null update on null table 2x3") = 
-      ???
+//    property("01 Null update on null table 2x3") =
+//      forAll(genRewards) { rewards =>
+//        val qTable = qGen(2, 3)
+//
+//      }
 
   end NullUpdatesSpec
 
@@ -355,6 +364,10 @@ object RL:
   
   def updateWithLens[State, Action] (q: Q[State, Action], s: State, a: Action)
     (reward: Double, estimate: Double): Q[State, Action] =
-    ???
+    lens[State, Action](s, a).modify(qsa => (1.0 - α) * qsa + α * (reward + γ * estimate))(q)
+
+  // val qsa = q[state][action]
+  // val value = qsa + numbers
+  // q[state][action] = value
 
 end RL
