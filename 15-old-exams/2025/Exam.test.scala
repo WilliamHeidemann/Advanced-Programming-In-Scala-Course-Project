@@ -4,7 +4,8 @@
  */
 package adpro
 
-import org.scalacheck.{Gen, Arbitrary}
+import adpro.parsing.Sliceable.run
+import org.scalacheck.{Arbitrary, Gen}
 import org.scalacheck.Arbitrary.arbitrary
 import org.scalacheck.Prop.{forAll, forAllNoShrink}
 import org.scalacheck.Prop
@@ -16,6 +17,10 @@ object ExamSpec
 
   property("A test that always passes (a sanity check)") =
     forAll { (n: Int) => n == n }
+
+  property("Empty tree parses") = Parsing.parser.run("()") == Right(Monads.Tree.Leaf)
+
+  property("Simple tree parses") = Parsing.parser.run("(42()())") == Right(Monads.Tree.Branch(42, Monads.Tree.Leaf, Monads.Tree.Leaf))
 
 end ExamSpec
 

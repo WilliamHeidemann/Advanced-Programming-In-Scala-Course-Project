@@ -5,16 +5,15 @@ package adpro
 
 import org.scalacheck.{Arbitrary, Gen, Prop}
 import org.scalacheck.GenExt.*
-import Arbitrary.*, Prop.*
+import Arbitrary.*
+import Prop.*
 import org.scalactic.TripleEquals.*
-
 import adpro.option.*
 import adpro.lazyList.*
 import adpro.state.*
 import adpro.monad.*
 import adpro.parsing.*
 import adpro.parsing.Sliceable.*
-
 import monocle.*
 import monocle.syntax.all.*
 import monocle.function.all.*
@@ -27,39 +26,50 @@ object RMSE:
   def rmse (gs: LazyList[Double],
             ps: LazyList[Double]): Double = {
     Math.sqrt(
-      gs.zipWith((a, b) => a - b)(ps).map(a => a * a)
-        .foldRight(0.0)((x: Double, sum: Double) => x + sum)
+      gs.zipWith(ps)((a, b) => a - b).map(a => a * a)
+        .foldRight(0.0)((x, sum) => x + sum)
         / gs.foldRight(0)((x, count) => count + 1)
     )
   }
 
   /* Question 2 */
+  def toLazyList[A](l: List[A]): LazyList[A] =
+    l.foldLeft[LazyList[A]](LazyList.empty)((acc, x) => LazyList.cons(x, acc))
 
   def rmseProperty: Prop = {
-    given[A: Gen] Arbitrary[(LazyList[A], LazyList[A])] = {
-      val lazyListGen = Gen.choose(1, 100).flatMap(n => (Gen.listOfN[A](n, summon[Gen[A]]), Gen.listOfN[A](n, summon[Gen[A]])))
-        .map(l => LazyList(l))
-
-      lazyListGen.flatMap(l1 => lazyListGen.map(l2 => (l1, l2)))
+    given[A: Arbitrary] => Arbitrary[(LazyList[A], LazyList[A])] = {
+      Arbitrary {
+        for
+          n <- Gen.choose(1, 100)
+          gs <- Gen.listOfN(n, summon[Arbitrary[A]].arbitrary)
+          ps <- Gen.listOfN(n, summon[Arbitrary[A]].arbitrary)
+        yield (toLazyList(gs), toLazyList(ps))
+      }
     }
 
-    forAll{
-      (pair: (LazyList[Double], LazyList[Double]) => rmse(pair._1, pair._2) >= 0)
-    }
+    forAll { (pair: (LazyList[Double], LazyList[Double])) => rmse(pair._1, pair._2) >= 0 }
   }
 
   /* Question 3 */
 
   def runningRMSE (gs: LazyList[Double],
-                   ps: LazyList[Double]): LazyList[Double] = ???
+                   ps: LazyList[Double]): LazyList[Double] = {
+    LazyList.from(1).foldRight(LazyList.empty[Double])
+      ((i, acc) => LazyList.Cons(() => rmse(gs.take(i), ps.take(i)), () => acc)
+    )
+  }
 
   /* Question 4 */
 
-  def runningRMSEProperty: Prop = ???
+  def runningRMSEProperty(using arb: Arbitrary[(LazyList[Double], LazyList[Double])]): Prop =
+    forAll { (pair: (LazyList[Double], LazyList[Double])) =>
+      runningRMSE(pair._1, pair._2).take(500).forAll(d => d >= 0.0) }
+
+
 
   /* Question 5 */
 
-  def gen5 = ???
+  def gen5[A] = ???
 
 end RMSE
 
@@ -130,7 +140,20 @@ object Parsing:
   import Monads.Tree.*
 
   /* Question 9 */
+  // Branch(42, Leaf, Leaf) is written (42()())
 
-  lazy val parser = ???
+  //  T → LPAR (B | L)
+  //  B → INT T T RPAR
+  //  L → RPAR
+
+  lazy val intParser: Parser[Int] = regex("""\d+""".r).map(d => d.toInt)
+  lazy val leafParser: Parser[Tree[Int]] = char(')') |* succeed(Leaf)
+  lazy val treeParser: Parser[Tree[Int]] = char('(') |* (branchParser | leafParser)
+  lazy val branchParser: Parser[Tree[Int]] =
+    intParser.flatMap(d =>
+      treeParser.flatMap(left =>
+        treeParser.flatMap(right => char(')') |* succeed(Branch(d, left, right)))))
+
+  lazy val parser: Parser[Tree[Int]] = treeParser
 
 end Parsing
