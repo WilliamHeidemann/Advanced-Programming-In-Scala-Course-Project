@@ -4,7 +4,9 @@
  */
 package adpro
 
-import org.scalacheck.{Gen, Arbitrary}
+import adpro.exam.MyObject
+import adpro.option.Option.{None, Some}
+import org.scalacheck.{Arbitrary, Gen}
 import org.scalacheck.Arbitrary.arbitrary
 import org.scalacheck.Prop.{forAll, forAllNoShrink}
 import org.scalacheck.Prop
@@ -16,6 +18,9 @@ object ExamSpec
 
   property("A test that always passes (a sanity check)") =
     forAll { (n: Int) => n == n }
+
+  property("Given None, method always returns 0") =
+    forAll { (b: Int) => MyObject.MyMethod(None, Some(b)) == 0 }
 
 end ExamSpec
 

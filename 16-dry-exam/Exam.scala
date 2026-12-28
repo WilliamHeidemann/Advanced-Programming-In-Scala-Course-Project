@@ -15,7 +15,7 @@ import adpro.lazyList.*
 import adpro.state.*
 import adpro.monad.*
 import adpro.list.sequence
-
+import adpro.option
 import monocle.*
 import monocle.syntax.all.*
 import monocle.function.all.*
@@ -30,3 +30,10 @@ given rng: spire.random.rng.SecureJava
   = spire.random.rng.SecureJava.apply
 
 // vim:tw=76:cc=70
+
+object MyObject:
+  def MyMethod(a: Option[Int], b: Option[Int]): Int =
+    adpro.option.map2[Int, Int, Int](a, b)((a, b) => a + b) match {
+      case option.Option.Some(get) => get
+      case option.Option.None => 0
+    }
