@@ -48,12 +48,13 @@ package adpro
 import org.scalacheck.{Arbitrary, Gen}
 import org.scalacheck.Arbitrary.*
 import org.scalactic.Equality
-
 import fpinscala.answers.laziness.LazyList
 import fpinscala.answers.state.*
 import fpinscala.answers.monoids.Foldable
 import fpinscala.answers.parallelism.Par
 import fpinscala.answers.monads.Monad
+
+import scala.math.abs
 
 
 object Q1:
@@ -87,7 +88,11 @@ object Q1:
    * the corresponding effect as calling the method hello in Java
    * implementation.  Uncomment the definition and fill in the gaps.
    */
-  // def hello (???: ???): ??? = ???
+  def hello(printable: Printable): String =
+    printable match {
+      case Printable.Triangle => "triangle"
+      case Printable.Square => "square"
+    }
 
 end Q1
 
@@ -108,7 +113,12 @@ object Q2:
    * on the input list.
    */
 
-  def sequence[Err,A] (as: List[Either[Err,A]]): Either[Err, List[A]] = ???
+  def sequence[Err,A] (as: List[Either[Err,A]]): Either[Err, List[A]] =
+    as.foldLeft[Either[Err, List[A]]]
+      (Right(List.empty[A]))
+      ((acc, element) =>
+        element.flatMap[Err, List[A]](a => acc.map[List[A]](l => a :: l))
+      )
 
 end Q2
 
@@ -129,7 +139,7 @@ object Q3:
    * Do not implement the function, just put '???' in the body.
    */
 
-   // def sequence ...
+    def sequence[Err, A, F[_]: Foldable](foldable: F[Either[Err, A]]): Either[Err, F[A]] = ???
 
 end Q3
 
@@ -155,7 +165,17 @@ object Q4:
 
   type Rand[A] = State[RNG, A]
 
-  lazy val riid: Rand[(Int,Int,Double)] = ???
+  lazy val riid: Rand[(Int,Int,Double)] = {
+    for {
+      a <- State(RNG.int)
+      b <- State(RNG.int)
+      low = math.min(a, b)
+      high = math.max(a, b)
+      diff = (high - low).toDouble
+      fraction <- State(RNG.double)
+      c = low + diff * fraction
+    } yield (a, b, c)
+  }
 
 end Q4
 
