@@ -58,10 +58,11 @@
 package adpro
 
 import org.scalacheck.{Arbitrary, Gen, Prop}
-import Arbitrary.*, Prop.*
+import Arbitrary.*
+import Prop.*
 import org.scalactic.TripleEquals.*
-
 import adpro.lazyList.LazyList
+import adpro.parsing.Sliceable.regex
 import adpro.state.*
 
 object Good:
@@ -76,7 +77,7 @@ object Good:
    */
 
   def goodPairs [A] (l: List[A], good: (A,A) => Boolean): Boolean =
-    ???
+    l.zip(l.drop(1)).forall((a1, a2) => good(a1, a2))
 
 
 
@@ -100,7 +101,8 @@ object Good:
    */
 
   def goodPairsCurried[A]: List[A] => ((A,A) => Boolean) => Boolean =
-    ???
+//    list => f => goodPairs(list, f)
+    goodPairs[A].curried
 
 
 
@@ -116,7 +118,8 @@ object Good:
    */
 
   def curriedNested [A, B, C, D] (f: ((A,B) => C) => D)
-    : (A => B => C) => D = ???
+    : (A => B => C) => D =
+    abc => f(Function.uncurried(abc))
 
 
 
@@ -133,7 +136,7 @@ object Good:
    */
 
   def goodPairsHotCurry[A]: List[A] => (A => A => Boolean) => Boolean =
-    ???
+    l => curriedNested(goodPairs[A].curried(l))
 
 end Good
 
@@ -197,7 +200,47 @@ object Gens:
    * exercise. Non-recusive solutions are also possible.
    */
 
-  def genEither[A,B]: Gen[Either[A,B]] = ???
+  def genEither[A,B](using Arbitrary[Option[A]], Arbitrary[Option[B]]): Gen[Either[A,B]] = {
+    for {
+      ao <- arbitrary[Option[A]]
+      bo <- arbitrary[Option[B]]
+      result <- ao
+        .flatMap(a => bo
+          .map(b => Gen.oneOf(Left(a), Right(b))))
+        .getOrElse(genEither[A,B])
+    } yield result
+  }
+
+  def genExperiment[A: Arbitrary]: Gen[A] =
+    arbitrary[A]
+
+  def genExperiment2[A: Arbitrary]: Gen[List[A]] =
+    Gen.listOfN(5, arbitrary[A])
+
+  def genExperiment3[A: Arbitrary]: Gen[Map[A, A]] =
+    val aaGen: Gen[(A,A)] = arbitrary[A].flatMap(a1 => arbitrary[A].map(a2 => (a1, a2)))
+    Gen.mapOfN[A, A](10, aaGen)
+
+  def genExperiment4[A: Arbitrary]: Gen[Map[A, A]] = {
+    val aaGen = for {
+      a1 <- arbitrary[A]
+      a2 <- arbitrary[A]
+    } yield (a1, a2)
+
+    for {
+      n <- Gen.choose(0, 100)
+      map <- Gen.mapOfN(n, aaGen)
+    } yield map
+  }
+
+  def genExperiment5[A: Arbitrary]: Gen[Map[A, A]] = {
+    val aaGen = for {
+      a1 <- arbitrary[A]
+      a2 <- arbitrary[A]
+    } yield (a1, a2)
+
+    Gen.choose(0, 100).flatMap(n => Gen.mapOfN(n, aaGen))
+  }
 
 end Gens
 
@@ -223,7 +266,11 @@ object IntervalParser1:
    * included in the exam project.
    */
 
-  def intBetween (low: Int, high: Int): Parser[Int] = ???
+  lazy val INT: Parser[Int] =
+    regex("""[\+-]\d+""".r).map(_.toInt)
+  
+  def intBetween (low: Int, high: Int): Parser[Option[Int]] =
+    INT.map(i => if i >= low && i <= high then Some(i) else None)
 
 end IntervalParser1
 

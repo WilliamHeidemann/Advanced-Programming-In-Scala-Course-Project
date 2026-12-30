@@ -1,4 +1,4 @@
-/********************************
+/** ******************************
  * Final Exam: Advanced Programming, by Andrzej Wąsowski
  * IT University of Copenhagen, Autumn 2022: 04 January 2023
  *
@@ -81,7 +81,13 @@ object ExceptionalOptions:
    *
    * https://docs.scala-lang.org/scala3/book/fp-functional-error-handling.html */
 
-  def SafeTotal[A,B](f: A => B): A => Option[B] = ???
+  def SafeTotal[A, B](f: A => B): A => Option[B] = {
+    a =>
+      try
+        Some(f(a))
+      catch
+        case e: Throwable => None
+  }
 
 
 
@@ -90,11 +96,10 @@ object ExceptionalOptions:
    *
    * Notice that this question can be solved without answering Q1. */
 
-  def headOption[A](l: List[A]): Option[A] = ???
+  def headOption[A](l: List[A]): Option[A] =
+    SafeTotal[List[A], A](l => l.head)(l)
 
 end ExceptionalOptions
-
-
 
 
 object PrimesAndLaziness:
@@ -110,7 +115,9 @@ object PrimesAndLaziness:
 
   def primeFrom(naturals: LazyList[Int]): LazyList[Int] =
     val p = naturals.headOption.get
-    cons(p, primeFrom(naturals.filter { _ % p != 0 }))
+    cons(p, primeFrom(naturals.filter {
+      _ % p != 0
+    }))
 
   /** A list of the following form: `LazyList(2, 3, 5, 7, 11, ...)` */
   lazy val primes = primeFrom(from(2))
@@ -129,21 +136,32 @@ object PrimesAndLaziness:
    * - The first two prime numbers `p1`, `p2` that are 10 apart (p2 - p1 == 10)
    * - The second next pair `p3, p4` with the same property. */
 
-  def primesApart(n: Int): LazyList[(Int,Int)] = ???
+  def nApart(pair: (Int, Int), n: Int): Boolean = pair._2 - pair._1 == n
 
-  lazy val (p1, p2): (Int, Int) = ???
-  lazy val (p3, p4): (Int, Int) = ???
+  def primesApart(n: Int): LazyList[(Int, Int)] =
+    primes.zip(primes.drop(1)).filter(pair => nApart(pair, n))
+
+  lazy val (p1, p2): (Int, Int) = primesApart(10).headOption.get //.getOrElse((3, 13))
+  lazy val (p3, p4): (Int, Int) = primesApart(10).drop(1).headOption.getOrElse((7, 17))
 
 
-  
   /* Q4 (5%).  Explain in English how your solution uses laziness: 
    * - Name all the non-strict operators used in `primesApart` and in `primeFrom`
    * - Explain what would happen if these operators were strict instead. */
 
-  // Write here ...
+  /*
+  Primes apart only evaluates the next element in the lazy list exactly when it is needed.
+  When a lazy list is requested by calling the function, it immediately returns
+  a method of producing the necessary integers. Appending functions like zip, drop and
+  filter only modifies which integers are returned, but still does not provide any values.
+  Only once the result of primesApart are requested for inspection will the computation
+  start running.
 
+  If instead the operators were strict, an infinite sequence would need to be computed
+  before we even get to modifying the sequence or specifying how many results we want
+  in the end. Thus, the method would never terminate.
+  */
 
-  
   /* Q5 (10%) Write a property-based test checking that for all even numbers
    * `n` such that `n <= 20` the call `primesApart(n)` generates a lazy list
    * of pairs in which the elements in the first 5 pairs are apart by `n`.
@@ -152,10 +170,11 @@ object PrimesAndLaziness:
    * answered questions Q3 and Q4. */
 
   class primesApartTest 
-    extends org.scalacheck.Properties("primesApartTest"): 
+    extends org.scalacheck.Properties("primesApartTest"):
 
-    property("Elements in pairs returned by primesApart differ by n") = 
-      ???
+    property("Elements in pairs returned by primesApart differ by n") =
+      val evenNumbersTo20 = Gen.choose(2, 20).filter(i => i % 2 == 0)
+      forAll(evenNumbersTo20) { (n: Int) => primesApart(n).take(5).forAll(pair => nApart(pair, n)) }
 
   end primesApartTest
 
@@ -168,16 +187,16 @@ object ApplesToApples:
   /* Consider the type class Better[T] defined below, which allows  to choose a
    * better one between two of values of type T, for T implementing Better[T]. */
 
-  trait Better[T]: 
+  trait Better[T]:
     /** True if and only if `left` is "better" than `right` */
-    def leftBetter(left: T, right: T): Boolean 
+    def leftBetter(left: T, right: T): Boolean
 
   case class Apple(weight: Int)
 
   /** Returns a better of the two values provided. */
-  def pickBetter[T: Better](left: T, right: T): T = 
-    if summon[Better[T]].leftBetter(left, right) 
-    then left 
+  def pickBetter[T: Better](left: T, right: T): T =
+    if summon[Better[T]].leftBetter(left, right)
+    then left
     else right
 
   val bigApple = Apple(1000)
@@ -189,9 +208,14 @@ object ApplesToApples:
    * does not compile and then add necessary code before the assertion so that
    * pickBetter can be used to pick a larger apple. */
 
-  // Write here ... 
+  // The compiler does not know how to summon the type class Better[Apple]
+  // which is required to run the function, as specified by [T: Better]
 
-  // assert(pickBetter(bigApple, smallApple) == bigApple)
+  given betterApple: Better[Apple] = new Better[Apple]:
+    def leftBetter(left: Apple, right: Apple): Boolean =
+      left.weight >= right.weight
+
+  assert(pickBetter(bigApple, smallApple) == bigApple)
 
 
 
@@ -204,13 +228,20 @@ object ApplesToApples:
    * make it possible just for the Apple type (it will give some points).
    */
 
-  // assert(bigApple betterThan smallApple)
+//  extension[T: Better](self: T)
+//    infix def betterThan(that: T)(using better: Better[T]): Boolean =
+//      better.leftBetter(self, that)
+
+  extension[T: Better](self: T)
+    infix def betterThan(that: T): Boolean =
+      summon[Better[T]].leftBetter(self, that)
+
+  assert(bigApple betterThan smallApple)
 
 end ApplesToApples
 
 
-
-object SizedLists: 
+object SizedLists:
 
   /* The type `SizedList` below models a linked list (like Scala's `List`) so
    * that the type system knows how long the list is. An empty list of `A`s has
@@ -219,12 +250,12 @@ object SizedLists:
    * `SizedList[A, Inc[...[Inc[Null]]]`, where there are `n` occurrences of the
    * `Inc` nestings in the second type parameter. The lists `l0` and `l1` below
    * are examples of values of this type. */
-  
+
   case class Inc[A]()
-   
+
   enum SizedList[+A, S]:
     case Empty extends SizedList[Nothing, Null]
-    case Cons[A, S](hd: A, tl: SizedList[A, S]) 
+    case Cons[A, S](hd: A, tl: SizedList[A, S])
       extends SizedList[A, Inc[S]]
 
   import SizedList.*
@@ -238,20 +269,20 @@ object SizedLists:
    * explicit type annotation for a list `l2` that contains three elements 
    * 3, 1, 4. */
 
-  val l1 = Cons(41, l0) 
- 
-  val l2 = ???
+  val l1: SizedList[Int, Inc[Null]] = Cons(41, l0)
+
+  val l2: SizedList[Int, Inc[Inc[Inc[Null]]]] = Cons(3, Cons(1, Cons(4, Empty)))
 
 
-  
+
   /* For `SizedList`s we can write a safe version of `head` and `tail` that
    * can only be applied to a non-empty list. The implementations are included
    * below. Read and understand them. */
 
-  def head[A, S](l: SizedList[A, Inc[S]]): A = l match 
+  def head[A, S](l: SizedList[A, Inc[S]]): A = l match
     case Cons(hd, tl) => hd
-  
-  def tail[A, S](l: SizedList[A, Inc[S]]): SizedList[A, S] = l match 
+
+  def tail[A, S](l: SizedList[A, Inc[S]]): SizedList[A, S] = l match
     case Cons(h, tl) => tl
 
 
@@ -260,15 +291,22 @@ object SizedLists:
    * the third element in the list. The function should only be allowed to be 
    * called on a list containing at least three elements. */
 
-  // def third[A, S] ...
+  def third[A, S](l: SizedList[A, Inc[Inc[Inc[S]]]]): A = l match
+   case SizedList.Cons(first, tl) => tl match
+     case SizedList.Cons(second, tl) => tl match
+       case SizedList.Cons(third, tl) => third
 
-
+  def third2[A, S](l: SizedList[A, Inc[Inc[Inc[S]]]]): A =
+    head(tail(tail(l)))
 
   /* Q10. (15%) Write a function `append` that adds an element to the end of the
    * List of type `Sized[A, S]` for any `A` and any `S`. Use recursion and respond to
    * the question in English below. */
 
   // def append[ ... ](a: ..., l: ...): ... = ???
+  def append[A, S](a: A, l: SizedList[A, S]): SizedList[A, Inc[S]] = l match
+    case Empty => Cons(a, Empty)
+    case Cons(hd, tl) => Cons(hd, append(a, tl))
 
   /* Mark the polymorphically recursive call in your solution. Describe in
    * English what the type parameters are instantiated to in this call. */
@@ -286,8 +324,19 @@ object SizedLists:
    * types for type variables, and two incorrect examples of type refinements
    * (so two examples of concrete `SizedList` types that do not refine each
    * other).  Each example should violate the variance of exactly one type
-   * parameter. */ 
+   * parameter. */
 
-  // Write here ...
- 
+  // Type parameters: A+ and S
+    // A+ is covariant.
+    // S is invariant.
+
+    // correct refinement:
+    // SizedList[Null, Inc[Null]] <: SizedList[Int, Inc[Null]]
+
+    // incorrect refinement in A+:
+    // SizedList[Object, Inc[Null]] <: SizedList[Int, Inc[Null]]
+
+    // incorrect refinement in S:
+    // SizedList[Int, Inc[Int]] <: SizedList[Int, Inc[Null]]
+
 end SizedLists
