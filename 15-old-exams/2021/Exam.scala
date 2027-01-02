@@ -1,4 +1,4 @@
-/********************************
+/** ******************************
  * Final Exam: Advanced Programming by Andrzej Wąsowski
  * IT University of Copenhagen, Autumn 2020: 10 January 2022, 15:00
  *
@@ -53,6 +53,7 @@ import fpinscala.answers.state.*
 import fpinscala.answers.monoids.Foldable
 import fpinscala.answers.parallelism.Par
 import fpinscala.answers.monads.Monad
+import org.scalacheck.Prop.forAll
 
 import scala.math.abs
 
@@ -67,13 +68,13 @@ object Q1:
    * calls are virtual, so dynamically dispatched.
    *
    * abstract class Printable:
-   *   def hello(): String
+   * def hello(): String
    *
    * class Triangle extends Printable:
-   *   override def hello(): String = "triangle"
+   * override def hello(): String = "triangle"
    *
    * class Square extends Printable:
-   *   override def hello(): String = "square"
+   * override def hello(): String = "square"
    *
    * Now the following is an ADT in Scala, that realizes the same hierarchy:
    */
@@ -97,7 +98,6 @@ object Q1:
 end Q1
 
 
-
 object Q2:
 
   /*** SEQUENCE AND EITHER
@@ -113,7 +113,7 @@ object Q2:
    * on the input list.
    */
 
-  def sequence[Err,A] (as: List[Either[Err,A]]): Either[Err, List[A]] =
+  def sequence[Err, A](as: List[Either[Err, A]]): Either[Err, List[A]] =
     as.foldLeft[Either[Err, List[A]]]
       (Right(List.empty[A]))
       ((acc, element) =>
@@ -121,7 +121,6 @@ object Q2:
       )
 
 end Q2
-
 
 
 object Q3:
@@ -139,10 +138,9 @@ object Q3:
    * Do not implement the function, just put '???' in the body.
    */
 
-    def sequence[Err, A, F[_]: Foldable](foldable: F[Either[Err, A]]): Either[Err, F[A]] = ???
+  def sequence[Err, A, F[_] : Foldable](foldable: F[Either[Err, A]]): Either[Err, F[A]] = ???
 
 end Q3
-
 
 
 object Q4:
@@ -160,12 +158,12 @@ object Q4:
    * component 'x' is a random double number between them, so the
    * following constraint is satisfied:
    *
-   *     a <= x <= b
+   * a <= x <= b
    */
 
   type Rand[A] = State[RNG, A]
 
-  lazy val riid: Rand[(Int,Int,Double)] = {
+  lazy val riid: Rand[(Int, Int, Double)] = {
     for {
       a <- State(RNG.int)
       b <- State(RNG.int)
@@ -180,7 +178,6 @@ object Q4:
 end Q4
 
 
-
 object Q5:
 
   /*** TYPE EXTENSIONS
@@ -189,11 +186,11 @@ object Q5:
    *
    * - A type called RNG.Rand:
    *
-   *   type Rand[+A] = RNG => (A, RNG)
+   * type Rand[+A] = RNG => (A, RNG)
    *
    * - And Rand as State:
    *
-   *   type Rand[A] = State[RNG, A]
+   * type Rand[A] = State[RNG, A]
    *
    * In State.scala many more functions are available for RNG.Rand
    * than for State.Rand (because State is a more abstract interface
@@ -246,8 +243,9 @@ object Q7:
    */
   def size[A](s: LazyList[A]): Int =
     def f(s: LazyList[A], acc: Int): Int = s match
-      case LazyList.Cons(_, t) =>  f (t (), acc+1)
+      case LazyList.Cons(_, t) => f(t(), acc + 1)
       case LazyList.Empty => acc
+
     f(s, 0)
 
 
@@ -257,17 +255,20 @@ object Q7:
    * list is at least 10 elements? Explain.
    */
 
-  // Write here ...
+  // The method computes the size of the lazy list by traversing and
+  // evaluating the entire lazy list. It is not guaranteed to terminate
+  // if the lazy list is infinite and may cause a stack overflow exception
+  // or a memory exceeded exception.
+  // Alternatively the method should terminate when it has found at least 10 elements.
 
 end Q7
-
 
 
 object Q8:
 
   import Q7.size
 
-  /**** A BETTER SIZE FOR LAZY STREAMS
+  /** ** A BETTER SIZE FOR LAZY STREAMS
    *
    * Q8. (5%)
    *
@@ -278,10 +279,10 @@ object Q8:
    * from the course.
    */
 
-  def checkIfLongerEqThan[A](s: LazyList[A])(n: Int): Boolean = ???
+  def checkIfLongerEqThan[A](s: LazyList[A])(n: Int): Boolean =
+    size(s.take(n)) >= n
 
 end Q8
-
 
 
 object Q9:
@@ -293,7 +294,7 @@ object Q9:
    * Assume we have a solution for question Q8 (even if you skipped
    * it), so that we have a function:
    *
-   *    checkIfLongerEqThan[A] (s: Stream[A]) (n: Int): Boolean
+   * checkIfLongerEqThan[A] (s: Stream[A]) (n: Int): Boolean
    *
    * that returns true if and only if the stream 's' has at least 'n'
    * elements.
@@ -310,14 +311,17 @@ object Q9:
     extends org.scalacheck.Properties("Q9"):
 
     given Arbitrary[LazyList[Int]] =
-      Arbitrary { Gen.listOf(Gen.choose(1, 100))
-        .map { l => LazyList(l*) } }
+      Arbitrary {
+        Gen.listOf(Gen.choose(1, 100))
+          .map { l => LazyList(l *) }
+      }
 
     property("Q9: Write the test here by replacing 'false' below") =
-      false
+      forAll {
+        (l: LazyList[Int]) => checkIfLongerEqThan(l.append(l))(2)
+      }
 
 end Q9
-
 
 
 object Q10:
@@ -337,7 +341,6 @@ object Q10:
 end Q10
 
 
-
 /*** Par[Option[_]] vs Option[Par[_]]
  *
  * Q11. (5%)
@@ -347,7 +350,7 @@ end Q10
  * implementation.
  */
 
- // Write here ...
+// Write here ...
 
 
 
@@ -363,14 +366,14 @@ object Q12:
   type Id[A] = A
 
   given idMonad: Monad[Id] = new:
-    def unit[A] (a: => A): Id[A] = a
+    def unit[A](a: => A): Id[A] = a
+
     extension [A](a: Id[A])
       override def flatMap[B](f: A => Id[B]): Id[B] = f(a)
 
   /* Now assume that there is a function loop of the following type.
    **/
 
-  def loop[A, M[_]: Monad](initial: M[A])(body: A => A)(p: A => Boolean): M[A] = ???
 
   /* This function runs a loop 'in the monad M'.  It starts at the
    * initial value, then it applies the function 'body' as long as the
@@ -395,14 +398,16 @@ object Q12:
    * been started for you.  Complete it by replacing '???' (you may uncomment
    * the code):
    */
+  def loop[A, M[_] : Monad](initial: M[A])(body: A => A)(p: A => Boolean): M[A] = ???
 
-  // def sum (l: List[Int]): Int =
-  //   val initial: (List[Int], Int) = ???
-  //   val body = ???
-  //   val p = ???
+  type LI = (List[Int], Int)
+  def sum(l: List[Int]): Int =
+    val initial: (List[Int], Int) = (l, 0)
+    val body: LI => LI = (l, i) => (l.tail, i + l.head)
+    val p: LI => Boolean = (l, _) => l.nonEmpty
 
-  //   val result = loop[???,???](initial)(body)(p)
-  //   result._2
+    val result = loop[LI, Id](initial)(body)(p)
+    result._2
 
 
   /* DISCLAIMER: Normally, we do not want to compute a sum of a list in this way.
@@ -410,7 +415,6 @@ object Q12:
    */
 
 end Q12
-
 
 
 object Q13:
@@ -425,6 +429,20 @@ object Q13:
    * value.
    */
 
-  def loop[A, M[_]: Monad] (initial: M[A]) (body: A => A) (p: A => Boolean): M[A] = ???
+  def loop[A, M[_] : Monad](initial: M[A])(body: A => A)(p: A => Boolean): M[A] =
+    for {
+      a <- initial
+      result <-
+        if p(a)
+        then loop(summon[Monad[M]].unit(body(a)))(body)(p)
+        else initial
+    } yield result
+
+  def loopWithMap[A, M[_] : Monad](initial: M[A])(body: A => A)(p: A => Boolean): M[A] =
+    initial.flatMap(a =>
+      if p(a)
+      then loopWithMap(summon[Monad[M]].unit(body(a)))(body)(p)
+      else initial
+    )
 
 end Q13
